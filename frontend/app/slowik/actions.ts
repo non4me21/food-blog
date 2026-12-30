@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache"
 import { db } from "@/db"
 import { recipes, categories } from "@/db/schema"
 import { eq } from "drizzle-orm"
-import { SESSION_COOKIE_NAME, computeSessionToken } from "@/lib/auth"
+import { SESSION_COOKIE_NAME, computeSessionToken, requireAdmin } from "@/lib/auth"
 
 async function getCategorySlug(categoryId: number | null): Promise<string | null> {
   if (!categoryId) return null
@@ -68,6 +68,8 @@ export async function createRecipeAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const title = (formData.get("title") as string)?.trim()
   if (!title) return "Tytuł jest wymagany."
 
@@ -126,6 +128,8 @@ export async function updateRecipeAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const title = (formData.get("title") as string)?.trim()
   if (!title) return "Tytuł jest wymagany."
 
@@ -195,6 +199,8 @@ export async function updateRecipeAction(
 }
 
 export async function deleteRecipeAction(id: number) {
+  await requireAdmin()
+
   const [recipe] = await db
     .select({ category_id: recipes.category_id, slug: recipes.slug })
     .from(recipes)
@@ -213,6 +219,8 @@ export async function deleteRecipeAction(id: number) {
 }
 
 export async function togglePublishedAction(id: number, published: boolean) {
+  await requireAdmin()
+
   const [recipe] = await db
     .select({ category_id: recipes.category_id, slug: recipes.slug })
     .from(recipes)
@@ -238,6 +246,8 @@ export async function createCategoryAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const name = (formData.get("name") as string)?.trim()
   if (!name) return "Nazwa kategorii jest wymagana."
 
@@ -272,6 +282,8 @@ export async function updateCategoryAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const name = (formData.get("name") as string)?.trim()
   if (!name) return "Nazwa kategorii jest wymagana."
 
@@ -306,6 +318,8 @@ export async function updateCategoryAction(
 }
 
 export async function deleteCategoryAction(id: number) {
+  await requireAdmin()
+
   await db.delete(categories).where(eq(categories.id, id))
   revalidatePath("/")
   revalidatePath("/kategorie")
