@@ -1,12 +1,12 @@
 "use server"
 
-import { createHash } from "crypto"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { db } from "@/db"
 import { recipes, categories } from "@/db/schema"
 import { eq } from "drizzle-orm"
+import { SESSION_COOKIE_NAME, computeSessionToken } from "@/lib/auth"
 
 async function getCategorySlug(categoryId: number | null): Promise<string | null> {
   if (!categoryId) return null
@@ -15,12 +15,6 @@ async function getCategorySlug(categoryId: number | null): Promise<string | null
     .from(categories)
     .where(eq(categories.id, categoryId))
   return cat?.slug ?? null
-}
-
-function computeSessionToken(login: string, password: string): string {
-  return createHash("sha256")
-    .update(login + ":" + password + ":kacperje-admin-v1")
-    .digest("hex")
 }
 
 function toSlug(str: string): string {
@@ -50,7 +44,7 @@ export async function loginAction(
 
   const token = computeSessionToken(adminLogin, adminPassword)
   const cookieStore = await cookies()
-  cookieStore.set("admin_session", token, {
+  cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -64,7 +58,7 @@ export async function loginAction(
 
 export async function logoutAction() {
   const cookieStore = await cookies()
-  cookieStore.delete("admin_session")
+  cookieStore.delete(SESSION_COOKIE_NAME)
   redirect("/slowik/login")
 }
 
