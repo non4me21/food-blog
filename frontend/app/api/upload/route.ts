@@ -1,6 +1,7 @@
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3"
 import { NextRequest, NextResponse } from "next/server"
 import sharp from "sharp"
+import { SESSION_COOKIE_NAME, isValidSession } from "@/lib/auth"
 
 const s3 = new S3Client({
   region: "auto",
@@ -12,6 +13,11 @@ const s3 = new S3Client({
 })
 
 export async function POST(req: NextRequest) {
+  // Check the session before reading the body, so anonymous uploads are never buffered here
+  if (!isValidSession(req.cookies.get(SESSION_COOKIE_NAME)?.value)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
   const formData = await req.formData()
   const file = formData.get("file") as File | null
 

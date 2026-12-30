@@ -1,12 +1,12 @@
 "use server"
 
-import { createHash } from "crypto"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { db } from "@/db"
 import { recipes, categories } from "@/db/schema"
 import { eq } from "drizzle-orm"
+import { SESSION_COOKIE_NAME, computeSessionToken, requireAdmin } from "@/lib/auth"
 
 async function getCategorySlug(categoryId: number | null): Promise<string | null> {
   if (!categoryId) return null
@@ -15,12 +15,6 @@ async function getCategorySlug(categoryId: number | null): Promise<string | null
     .from(categories)
     .where(eq(categories.id, categoryId))
   return cat?.slug ?? null
-}
-
-function computeSessionToken(login: string, password: string): string {
-  return createHash("sha256")
-    .update(login + ":" + password + ":kacperje-admin-v1")
-    .digest("hex")
 }
 
 function toSlug(str: string): string {
@@ -50,7 +44,7 @@ export async function loginAction(
 
   const token = computeSessionToken(adminLogin, adminPassword)
   const cookieStore = await cookies()
-  cookieStore.set("admin_session", token, {
+  cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -64,7 +58,7 @@ export async function loginAction(
 
 export async function logoutAction() {
   const cookieStore = await cookies()
-  cookieStore.delete("admin_session")
+  cookieStore.delete(SESSION_COOKIE_NAME)
   redirect("/slowik/login")
 }
 
@@ -74,6 +68,8 @@ export async function createRecipeAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const title = (formData.get("title") as string)?.trim()
   if (!title) return "Tytuł jest wymagany."
 
@@ -132,6 +128,8 @@ export async function updateRecipeAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const title = (formData.get("title") as string)?.trim()
   if (!title) return "Tytuł jest wymagany."
 
@@ -201,6 +199,8 @@ export async function updateRecipeAction(
 }
 
 export async function deleteRecipeAction(id: number) {
+  await requireAdmin()
+
   const [recipe] = await db
     .select({ category_id: recipes.category_id, slug: recipes.slug })
     .from(recipes)
@@ -219,6 +219,8 @@ export async function deleteRecipeAction(id: number) {
 }
 
 export async function togglePublishedAction(id: number, published: boolean) {
+  await requireAdmin()
+
   const [recipe] = await db
     .select({ category_id: recipes.category_id, slug: recipes.slug })
     .from(recipes)
@@ -244,6 +246,8 @@ export async function createCategoryAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const name = (formData.get("name") as string)?.trim()
   if (!name) return "Nazwa kategorii jest wymagana."
 
@@ -278,6 +282,8 @@ export async function updateCategoryAction(
   _prevState: string | null,
   formData: FormData
 ): Promise<string | null> {
+  await requireAdmin()
+
   const name = (formData.get("name") as string)?.trim()
   if (!name) return "Nazwa kategorii jest wymagana."
 
@@ -312,6 +318,8 @@ export async function updateCategoryAction(
 }
 
 export async function deleteCategoryAction(id: number) {
+  await requireAdmin()
+
   await db.delete(categories).where(eq(categories.id, id))
   revalidatePath("/")
   revalidatePath("/kategorie")
